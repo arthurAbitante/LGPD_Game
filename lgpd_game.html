@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo LGPD - Proteção de Dados</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <h1>🛡️ Jogo LGPD - Proteção de Dados</h1>
+            <p>Aprenda sobre segurança digital e proteção de dados brincando!</p>
+        </div>
+
+        <div class="player-setup" id="setup">
+            <h3>Configurar Jogo</h3>
+            <div style="margin: 15px 0;">
+                <label>Número de jogadores:</label>
+                <select id="playerCount">
+                    <option value="2">2 jogadores</option>
+                    <option value="3">3 jogadores</option>
+                    <option value="4">4 jogadores</option>
+                </select>
+            </div>
+            <div id="playerNames"></div>
+            <button onclick="startGame()">Iniciar Jogo</button>
+        </div>
+
+        <div class="game-controls" id="gameArea" style="display: none;">
+            <div class="player-info" id="playersInfo"></div>
+            
+            <div class="status" id="gameStatus">
+                Clique em "Rolar Dados" para começar!
+            </div>
+
+            <div class="dice-container">
+                <div class="dice" id="dice1">?</div>
+                <div class="dice" id="dice2">?</div>
+                <button onclick="rollDice()" id="rollButton">Rolar Dados</button>
+                <button onclick="endTurn()" id="endTurnButton" style="display: none;">Finalizar Turno</button>
+            </div>
+
+            <div class="game-board" id="gameBoard"></div>
+
+            <button onclick="resetGame()" style="margin: 20px;">Reiniciar Jogo</button>
+        </div>
+    </div>
+
+    <div class="card-modal" id="cardModal">
+        <div class="card-content">
+            <div class="card-title" id="cardTitle"></div>
+            <div class="card-description" id="cardDescription"></div>
+            <div class="card-observation" id="cardObservation"></div>
+            <button onclick="closeCard()" style="margin-top: 20px;">Continuar</button>
+        </div>
+    </div>
+
+    <script>
+        // Estado do jogo
+        let gameState = {
+            players: [],
+            currentPlayer: 0,
+            board: [],
+            gameStarted: false,
+            lastRoll: 0
+        };
+
+        // Cartas do jogo baseadas no documento
+        const cards = {
+            safe: [
+                {
+                    title: "Comportamento Seguro",
+                    description: "Você não divulga seus hábitos e sua localização em tempo real nas redes sociais.",
+                    observation: "Mandou bem! Isso vai proteger você e seus amigos.",
+                    advance: 2
+                },
+                {
+                    title: "Comportamento Seguro",
+                    description: "Você não publica na Internet os lugares que você frequenta.",
+                    observation: "Isso pode livrar você e seus amigos de serem 'Stalkeados' e chantageados.",
+                    advance: 3
+                },
+                {
+                    title: "Comportamento Seguro",
+                    description: "Você não compartilha, troca ou divulga fotos ou vídeos para 'trollar' outras pessoas.",
+                    observation: "Assim, você não prejudica ou expõe pessoas de maneira constrangedora e não causa mal psicológico a ninguém.",
+                    advance: 2
+                },
+                {
+                    title: "Comportamento Seguro",
+                    description: "Nos aplicativos de comunicação você só aceita contatos conhecidos.",
+                    observation: "Então fica suave! Isso vai te proteger de problemas.",
+                    advance: 2
+                },
+                {
+                    title: "Comportamento Seguro",
+                    description: "Nas redes sociais você só adiciona pessoas conhecidas e confiáveis.",
+                    observation: "Arrasou! Isso deixa você e seus amigos menos suscetíveis a passarem por dores de cabeça, como golpes e fraudes.",
+                    advance: 2
+                },
+                {
+                    title: "Comportamento Seguro",
+                    description: "Ao se cadastrar em sites, você somente utiliza suas informações essenciais e se certifica de que são confiáveis.",
+                    observation: "Isso evita que guardem informações desnecessárias e livra você de passar por perrengues.",
+                    advance: 1
+                },
+                {
+                    title: "Comportamento Seguro",
+                    description: "Não acessa sites, links ou e-mails fakes.",
+                    observation: "Essa atitude te protege de fraudes, golpes, vírus e malware.",
+                    advance: 2
+                },
+                {
+                    title: "Comportamento Seguro",
+                    description: "Você usa a verificação em duas etapas nos seus aplicativos de comunicação e celulares.",
+                    observation: "Isso te deixa longe de 'b.o', e de alguém clonar seus aplicativos, além de proteger sua imagem e seus dados pessoais.",
+                    advance: 2
+                }
+            ],
+            unsafe: [
+                {
+                    title: "Comportamento Inseguro",
+                    description: "Compartilhou e trocou fotos e vídeos de conotação íntima nas redes sociais e aplicativos de comunicação.",
+                    observation: "'Deu ruim'. Você está vulnerável a chantagem, a cyberbullying, além disso, expôs sua intimidade.",
+                    back: 1
+                },
+                {
+                    title: "Comportamento Inseguro",
+                    description: "Você publica a localização do rolê em tempo real na internet.",
+                    observation: "Mandou mal :( você está se expondo a 'stalkers', golpes e chantagens ou ao perigo das pessoas que você convidou te seguirem no 'rolê'.",
+                    back: 2
+                },
+                {
+                    title: "Comportamento Inseguro",
+                    description: "Aceitou o convite de amizade de estranhos nas redes sociais ou de seus aplicativos de comunicação.",
+                    observation: "Isso não foi responsa! Você expôs seus familiares, amigos e a si mesmo na Internet... você nem lembrou dos 'embustes' que podem roubar seus dados pessoais e aplicar golpes.",
+                    back: 3
+                },
+                {
+                    title: "Comportamento Inseguro",
+                    description: "Fez postagens pessoais sem limite de privacidade.",
+                    observation: "Pode 'dar ruim'; isso expõe seus dados e hábitos a todo tipo de gente, inclusive pessoas do mal.",
+                    back: 1
+                },
+                {
+                    title: "Comportamento Inseguro",
+                    description: "Você compartilha sua senha da rede social ou do celular com outras pessoas.",
+                    observation: "Deu mole! Alguém pode usar seus dados pessoais para cometer golpes, bullying, e até mesmo se passar por você no seu perfil.",
+                    back: 2
+                },
+                {
+                    title: "Comportamento Inseguro",
+                    description: "Você fez depósitos, transferências ou pagamentos para desconhecidos.",
+                    observation: "Deu ruim! Você foi vítima de um golpe, fraude ou foi extorquido(a).",
+                    back: 2
+                }
+            ],
+            info: [
+                {
+                    title: "Você sabia?",
+                    description: "No Brasil existe a Autoridade Nacional de Proteção de Dados, que tem por missão proteger seus dados pessoais.",
+                    observation: "Tem como principal competência zelar pela proteção dos dados pessoais nos termos da Lei Geral de Proteção de Dados Pessoais.",
+                    advance: 1
+                },
+                {
+                    title: "Você sabia?",
+                    description: "A LGPD protege os dados das crianças e dos adolescentes?",
+                    observation: "Para tratar dados de crianças e adolescentes uma organização deve respeitar e proteger seus direitos para garantir seu desenvolvimento pleno e visando seu melhor interesse.",
+                    advance: 3
+                },
+                {
+                    title: "Você sabia?",
+                    description: "O seu nome, o seu CPF ou RG, sua fotografia, sua altura, o seu telefone ou seu endereço de e-mail são exemplos de dados pessoais?",
+                    observation: "Isso porque esses dados podem te identificar ou permitir que saibam quem é você dentro de um grupo.",
+                    advance: 2
+                },
+                {
+                    title: "Você sabia?",
+                    description: "Existe uma lei que regulamenta como os dados pessoais devem ser tratados e protegidos pelas empresas e organizações?",
+                    observation: "É a Lei Geral de Proteção de Dados Pessoais (LGPD). Um exemplo de tratamento é quando você fornece seus dados a uma empresa para ter um e-mail.",
+                    advance: 3
+                }
+            ],
+            sucesso: [{
+                title: "Obrigado por jogar!!!",
+                description: "O jogo será resetado!!!",
+                observation: "Meus Parabens!!!",
+                advance: 0
+            }]
+        };
+
+        // Configurar jogadores
+        function updatePlayerSetup() {
+            const count = parseInt(document.getElementById('playerCount').value);
+            const container = document.getElementById('playerNames');
+            container.innerHTML = '';
+            
+            for (let i = 1; i <= count; i++) {
+                const div = document.createElement('div');
+                div.style.margin = '10px 0';
+                div.innerHTML = `
+                    <label>Nome do Jogador ${i}:</label>
+                    <input type="text" id="player${i}Name" placeholder="Jogador ${i}" value="Jogador ${i}">
+                `;
+                container.appendChild(div);
+            }
+        }
+
+        // Criar tabuleiro
+        function createBoard() {
+            const board = document.getElementById('gameBoard');
+            board.innerHTML = '';
+            const boardPositions = [];
+            
+            // Criar 121 casas (11x11)
+            for (let i = 0; i < 121; i++) {
+                const square = document.createElement('div');
+                square.className = 'square';
+                square.id = `square-${i}`;
+                
+                // Definir posições especiais baseadas no percurso
+                const gamePosition = getGamePosition(i);
+                
+                if (gamePosition === 0) {
+                    square.className += ' start';
+                    square.textContent = 'INÍCIO';
+                } else if (gamePosition === 43) {
+                    square.className += ' finish';
+                    square.textContent = 'FIM';
+                } else if (gamePosition > 0 && gamePosition <= 43) {
+                    if (gamePosition % 8 === 0) {
+                        square.className += ' safe';
+                        square.textContent = 'SEGURO';
+                    } else if (gamePosition % 6 === 0) {
+                        square.className += ' unsafe';
+                        square.textContent = 'RISCO';
+                    } else if (gamePosition % 10 === 0) {
+                        square.className += ' info';
+                        square.textContent = 'INFO';
+                    } else {
+                        square.textContent = gamePosition;
+                    }
+                }
+                
+                square.onclick = () => showSquareInfo(gamePosition);
+                board.appendChild(square);
+                boardPositions.push(square);
+            }
+            
+            gameState.board = boardPositions;
+        }
+
+        // Mapear posição grid para posição do jogo (espiral)
+        function getGamePosition(gridIndex) {
+            const spiralPath = [];
+            const size = 11;
+            
+            // Primeira linha (esquerda para direita)
+            for (let col = 0; col < size; col++) {
+                spiralPath.push(col);
+            }
+            
+            // Coluna direita (cima para baixo, sem repetir canto)
+            for (let row = 1; row < size; row++) {
+                spiralPath.push(row * size + (size - 1));
+            }
+            
+            // Linha inferior (direita para esquerda, sem repetir canto)
+            for (let col = size - 2; col >= 0; col--) {
+                spiralPath.push((size - 1) * size + col);
+            }
+            
+            // Coluna esquerda (baixo para cima, sem repetir cantos)
+            for (let row = size - 2; row > 0; row--) {
+                spiralPath.push(row * size);
+            }
+
+            const gamePos = spiralPath.indexOf(gridIndex);
+            return gamePos === -1 ? -1 : gamePos;
+        }
+
+        // Iniciar jogo
+        function startGame() {
+            const playerCount = parseInt(document.getElementById('playerCount').value);
+            gameState.players = [];
+            
+            for (let i = 1; i <= playerCount; i++) {
+                const name = document.getElementById(`player${i}Name`).value || `Jogador ${i}`;
+                gameState.players.push({
+                    name: name,
+                    position: 0,
+                    id: i
+                });
+            }
+            
+            gameState.currentPlayer = 0;
+            gameState.gameStarted = true;
+            
+            document.getElementById('setup').style.display = 'none';
+            document.getElementById('gameArea').style.display = 'block';
+            
+            createBoard();
+            updatePlayersInfo();
+            updateGameStatus(`Vez de ${gameState.players[0].name}! Clique em "Rolar Dados" para começar.`);
+            placePlayersOnBoard();
+        }
+
+        // Atualizar informações dos jogadores
+        function updatePlayersInfo() {
+            const container = document.getElementById('playersInfo');
+            container.innerHTML = '';
+            
+            gameState.players.forEach((player, index) => {
+                const playerCard = document.createElement('div');
+                playerCard.className = 'player-card';
+                if (index === gameState.currentPlayer) {
+                    playerCard.className += ' current';
+                }
+                
+                playerCard.innerHTML = `
+                    <div class="player player${index + 1}" style="position: relative; margin: 0 auto 10px;"></div>
+                    <div><strong>${player.name}</strong></div>
+                    <div>Posição: ${player.position}</div>
+                `;
+                
+                container.appendChild(playerCard);
+            });
+        }
+
+        // Posicionar jogadores no tabuleiro
+        function placePlayersOnBoard() {
+            // Remover jogadores existentes do tabuleiro
+            document.querySelectorAll('.square .player').forEach(p => p.remove());
+            
+            gameState.players.forEach((player, index) => {
+                const targetSquare = findSquareByPosition(player.position);
+                if (targetSquare) {
+                    const playerElement = document.createElement('div');
+                    playerElement.className = `player player${index + 1}`;
+                    playerElement.style.position = 'absolute';
+                    playerElement.style.top = `${10 + (index * 8)}px`;
+                    playerElement.style.left = `${10 + (index * 8)}px`;
+                    playerElement.style.transform = 'none';
+                    targetSquare.appendChild(playerElement);
+                }
+            });
+        }
+
+        // Encontrar casa por posição do jogo
+        function findSquareByPosition(gamePosition) {
+            for (let i = 0; i < 121; i++) {
+                if (getGamePosition(i) === gamePosition) {
+                    return document.getElementById(`square-${i}`);
+                }
+            }
+            return null;
+        }
+
+        // Rolar dados
+        function rollDice() {
+            const dice1 = document.getElementById('dice1');
+            const dice2 = document.getElementById('dice2');
+            const rollButton = document.getElementById('rollButton');
+            const endTurnButton = document.getElementById('endTurnButton');
+            
+            dice1.className = 'dice rolling';
+            dice2.className = 'dice rolling';
+            rollButton.disabled = true;
+            
+            // Animação de rolagem
+            let rollCount = 0;
+            const rollInterval = setInterval(() => {
+                dice1.textContent = Math.floor(Math.random() * 6) + 1;
+                dice2.textContent = Math.floor(Math.random() * 6) + 1;
+                rollCount++;
+                
+                if (rollCount > 10) {
+                    clearInterval(rollInterval);
+                    
+                    const result1 = Math.floor(Math.random() * 6) + 1;
+                    const result2 = Math.floor(Math.random() * 6) + 1;
+                    const total = result1 + result2;
+                    
+                    dice1.textContent = result1;
+                    dice2.textContent = result2;
+                    dice1.className = 'dice';
+                    dice2.className = 'dice';
+                    
+                    gameState.lastRoll = total;
+                    movePlayer(total);
+                    
+                    rollButton.style.display = 'none';
+                    endTurnButton.style.display = 'inline-block';
+                }
+            }, 100);
+        }
+
+        // Mover jogador
+        function movePlayer(steps) {
+            const currentPlayer = gameState.players[gameState.currentPlayer];
+            const newPosition = Math.min(currentPlayer.position + steps, 43);
+            
+            currentPlayer.position = newPosition;
+            
+            updateGameStatus(`${currentPlayer.name} tirou ${steps} e avançou para a casa ${newPosition}!`);
+            
+            placePlayersOnBoard();
+            updatePlayersInfo();
+            
+            // Verificar se chegou ao fim
+            if (newPosition >= 40) {
+                updateGameStatus(`🎉 ${currentPlayer.name} GANHOU O JOGO! 🎉`);
+                document.getElementById('rollButton').style.display = 'none';
+                document.getElementById('endTurnButton').style.display = 'none';
+
+                showCard("sucesso");
+                setTimeout(() => resetGame(), 5000);
+
+                return;
+            }
+            
+            // Verificar tipo da casa
+            setTimeout(() => checkSquareType(newPosition), 500);
+        }
+
+        // Verificar tipo da casa
+        function checkSquareType(position) {
+            let cardType = null;
+            
+            if (position % 8 === 0 && position > 0) {
+                cardType = 'safe';
+            } else if (position % 6 === 0 && position > 0) {
+                cardType = 'unsafe';
+            } else if (position % 10 === 0 && position > 0) {
+                cardType = 'info';
+            }
+            
+            if (cardType) {
+                showCard(cardType);
+            }
+        }
+
+        // Mostrar carta
+        function showCard(type) {
+            const cardArray = cards[type];
+            const randomCard = cardArray[Math.floor(Math.random() * cardArray.length)];
+            
+            const modal = document.getElementById('cardModal');
+            const title = document.getElementById('cardTitle');
+            const description = document.getElementById('cardDescription');
+            const observation = document.getElementById('cardObservation');
+            
+            title.textContent = randomCard.title;
+            title.className = `card-title ${type}`;
+            description.textContent = randomCard.description;
+            observation.textContent = randomCard.observation;
+            
+            modal.style.display = 'flex';
+            
+            // Aplicar efeito da carta
+            const currentPlayer = gameState.players[gameState.currentPlayer];
+            if (randomCard.advance) {
+                currentPlayer.position = Math.min(currentPlayer.position + randomCard.advance, 43);
+                setTimeout(() => {
+                    updateGameStatus(`${currentPlayer.name} avançou ${randomCard.advance} casas extras!`);
+                    placePlayersOnBoard();
+                    updatePlayersInfo();
+                    
+                    // Verificar vitória após avanço
+                    if (currentPlayer.position >= 40) {
+                        updateGameStatus(`🎉 ${currentPlayer.name} GANHOU O JOGO! 🎉`);
+                        document.getElementById('rollButton').style.display = 'none';
+                        document.getElementById('endTurnButton').style.display = 'none';
+                    }
+                }, 100);
+            } else if (randomCard.back) {
+                currentPlayer.position = Math.max(currentPlayer.position - randomCard.back, 0);
+                setTimeout(() => {
+                    updateGameStatus(`${currentPlayer.name} voltou ${randomCard.back} casas!`);
+                    placePlayersOnBoard();
+                    updatePlayersInfo();
+                }, 100);
+            }
+        }
+
+        // Fechar carta
+        function closeCard() {
+            document.getElementById('cardModal').style.display = 'none';
+        }
+
+        // Finalizar turno
+        function endTurn() {
+            gameState.currentPlayer = (gameState.currentPlayer + 1) % gameState.players.length;
+            
+            document.getElementById('rollButton').style.display = 'inline-block';
+            document.getElementById('endTurnButton').style.display = 'none';
+            document.getElementById('rollButton').disabled = false;
+            
+            updatePlayersInfo();
+            updateGameStatus(`Vez de ${gameState.players[gameState.currentPlayer].name}!`);
+        }
+
+        // Atualizar status do jogo
+        function updateGameStatus(message) {
+            document.getElementById('gameStatus').textContent = message;
+        }
+
+        // Mostrar informações da casa
+        function showSquareInfo(position) {
+            if (!gameState.gameStarted || position < 0) return;
+            
+            let info = `Casa ${position}`;
+            if (position === 0) info = "Casa INÍCIO - Comece sua jornada de proteção de dados!";
+            else if (position === 40) info = "Casa FIM - Parabéns! Você completou o jogo!";
+            else if (position % 8 === 0) info = `Casa SEGURA ${position} - Clique para tirar uma carta de Comportamento Seguro!`;
+            else if (position % 6 === 0) info = `Casa RISCO ${position} - Cuidado! Carta de Comportamento Inseguro!`;
+            else if (position % 10 === 0) info = `Casa INFO ${position} - Aprenda algo novo sobre LGPD!`;
+            
+            updateGameStatus(info);
+        }
+
+        // Reiniciar jogo
+        function resetGame() {
+            gameState = {
+                players: [],
+                currentPlayer: 0,
+                board: [],
+                gameStarted: false,
+                lastRoll: 0
+            };
+            
+            document.getElementById('setup').style.display = 'block';
+            document.getElementById('gameArea').style.display = 'none';
+            document.getElementById('cardModal').style.display = 'none';
+            
+            // Resetar dados
+            document.getElementById('dice1').textContent = '?';
+            document.getElementById('dice2').textContent = '?';
+            document.getElementById('rollButton').style.display = 'inline-block';
+            document.getElementById('endTurnButton').style.display = 'none';
+            document.getElementById('rollButton').disabled = false;
+        }
+
+        // Fechar modal ao clicar fora
+        document.getElementById('cardModal').onclick = function(e) {
+            if (e.target === this) {
+                closeCard();
+            }
+        };
+
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', function() {
+            updatePlayerSetup();
+            
+            // Event listener para mudança de número de jogadores
+            document.getElementById('playerCount').addEventListener('change', updatePlayerSetup);
+        });
+    </script>
+</body>
+</html>
